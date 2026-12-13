@@ -1,0 +1,18 @@
+{
+    "llama-3.1-8b-instruct": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    "llama-3.1-8b-instruct-gemfilter": "meta-llama/Meta-Llama-3.1-8B-Instruct-gemfilter",
+    "llama-3.1-8b-instruct-snapkv": "meta-llama/Meta-Llama-3.1-8B-Instruct-snapkv",
+    "llama-3.1-8b-instruct-twostage": "meta-llama/Meta-Llama-3.1-8B-Instruct-twostage",
+    "llama-3.1-8b-instruct-h2o": "meta-llama/Meta-Llama-3.1-8B-Instruct-h2o",
+    "llama-3.1-8b-instruct-fastkv": "meta-llama/Meta-Llama-3.1-8B-Instruct-fastkv",
+    "ministral-8b-instruct-2410": "mistralai/Ministral-8B-Instruct-2410",
+    "ministral-8b-instruct-2410-gemfilter": "mistralai/Ministral-8B-Instruct-2410",
+    "ministral-8b-instruct-2410-twostage": "mistralai/Ministral-8B-Instruct-2410",
+    "ministral-8b-instruct-2410-snapkv": "mistralai/Ministral-8B-Instruct-2410",
+    "ministral-8b-instruct-2410-h2o": "mistralai/Ministral-8B-Instruct-2410",
+    "ministral-8b-instruct-2410-fastkv": "mistralai/Ministral-8B-Instruct-2410",
+    "qwen2.5-7b-instruct-1m": "Qwen/Qwen2.5-7B-Instruct-1M",
+    "qwen2.5-7b-instruct-1m-gemfilter": "Qwen/Qwen2.5-7B-Instruct-1M",
+    "qwen2.5-7b-instruct-1m-twostage": "Qwen/Qwen2.5-7B-Instruct-1M",
+    "qwen2.5-7b-instruct-1m-fastkv": "Qwen/Qwen2.5-7B-Instruct-1M"
+}

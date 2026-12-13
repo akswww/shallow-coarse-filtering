@@ -1,0 +1,141 @@
+from typing import List, Optional, Tuple, Union
+from transformers.cache_utils import Cache
+import torch
+from transformers import AutoModelForCausalLM, AutoConfig
+from my_utils.tokenizer import load_tokenizer
+from transformers.models.llama.modeling_llama import LLAMA_ATTENTION_CLASSES, LlamaForCausalLM
+from transformers.models.mistral.modeling_mistral import MISTRAL_ATTENTION_CLASSES, MistralForCausalLM
+from transformers.modeling_outputs import CausalLMOutputWithPast
+from transformers.models.qwen2.modeling_qwen2 import QWEN2_ATTENTION_CLASSES , Qwen2ForCausalLM
+
+def my_forward(
+        self,
+        input_ids: torch.LongTensor = None,
+        attention_mask: Optional[torch.Tensor] = None,
+        position_ids: Optional[torch.LongTensor] = None,
+        past_key_values: Optional[Union[Cache, List[torch.FloatTensor]]] = None,
+        inputs_embeds: Optional[torch.FloatTensor] = None,
+        labels: Optional[torch.LongTensor] = None,
+        use_cache: Optional[bool] = None,
+        output_attentions: Optional[bool] = None,
+        output_hidden_states: Optional[bool] = None,
+        return_dict: Optional[bool] = None,
+        cache_position: Optional[torch.LongTensor] = None,
+        output_last_logits_only = False
+    ) -> Union[Tuple, CausalLMOutputWithPast]:
+        output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
+        output_hidden_states = (
+            output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
+        )
+        return_dict = return_dict if return_dict is not None else self.config.use_return_dict
+
+        outputs = self.model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            past_key_values=past_key_values,
+            inputs_embeds=inputs_embeds,
+            use_cache=use_cache,
+            output_attentions=output_attentions,
+            output_hidden_states=output_hidden_states,
+            return_dict=return_dict,
+            cache_position=cache_position,
+        )
+
+        hidden_states = outputs[0]
+        if output_last_logits_only:
+            logits = self.lm_head(hidden_states[:,-1:,:])
+        else:
+            logits = self.lm_head(hidden_states)
+        logits = logits.float()
+        loss = None
+
+        if not return_dict:
+            output = (logits,) + outputs[1:]
+            return (loss,) + output if loss is not None else output
+
+        return CausalLMOutputWithPast(
+            loss=loss,
+            logits=logits,
+            past_key_values=outputs.past_key_values,
+            hidden_states=outputs.hidden_states,
+            attentions=outputs.attentions,
+        )
+
+LlamaForCausalLM.forward = my_forward
+MistralForCausalLM.forward = my_forward
+Qwen2ForCausalLM.forward = my_forward
+
+def load_model(model_id, modified=None, torch_dtype=torch.float16, device_map='auto', flash_attention_2=False):
+    if flash_attention_2:
+        attn_implementation = 'flash_attention_2'
+    else:
+        attn_implementation = 'eager'
+    if modified == 'gemfilter':
+        from my_baseline.GemFilter.llama_select_attention import LlamaSelectAttention
+        from my_baseline.GemFilter.mistral_select_attention import MistralSelectAttention
+        from my_baseline.GemFilter.qwen2_select_attention import Qwen2SelectAttention
+        LLAMA_ATTENTION_CLASSES[attn_implementation] = LlamaSelectAttention
+        MISTRAL_ATTENTION_CLASSES[attn_implementation] = MistralSelectAttention
+        QWEN2_ATTENTION_CLASSES[attn_implementation] = Qwen2SelectAttention
+    elif modified == 'twostage':
+        from my_baseline.twostage.llama_select_attention import LlamaSelectAttention
+        from my_baseline.twostage.mistral_select_attention import MistralSelectAttention
+        from my_baseline.twostage.qwen2_select_attention import QwenselectAttention
+        LLAMA_ATTENTION_CLASSES[attn_implementation] = LlamaSelectAttention
+        MISTRAL_ATTENTION_CLASSES[attn_implementation] = MistralSelectAttention
+        QWEN2_ATTENTION_CLASSES[attn_implementation] = QwenselectAttention
+    elif modified == 'fastkv':
+        assert flash_attention_2 is True
+        import transformers
+        from my_baseline.fastkv.llama_model import (
+            llama_model_forward_fastkv, llama_decoderlayer_forward_fastkv, LlamaFastKVAttention)
+        from my_baseline.fastkv.mistral_model import (
+            mistral_model_forward_fastkv, mistral_decoderlayer_forward_fastkv, MistralFastKVAttention)
+        from my_baseline.fastkv.qwen2_model import (
+            qwen2_model_forward_fastkv, qwen2_decoderlayer_forward_fastkv, Qwen2FastKVAttention)
+        transformers.models.llama.modeling_llama.LlamaModel.forward = llama_model_forward_fastkv
+        transformers.models.llama.modeling_llama.LlamaDecoderLayer.forward = llama_decoderlayer_forward_fastkv
+        
+        LLAMA_ATTENTION_CLASSES[attn_implementation] = LlamaFastKVAttention
+        
+        transformers.models.mistral.modeling_mistral.MistralModel.forward = mistral_model_forward_fastkv
+        transformers.models.mistral.modeling_mistral.MistralDecoderLayer.forward = mistral_decoderlayer_forward_fastkv
+        
+        MISTRAL_ATTENTION_CLASSES[attn_implementation] = MistralFastKVAttention
+
+        transformers.models.qwen2.modeling_qwen2.Qwen2Model.forward = qwen2_model_forward_fastkv
+        transformers.models.qwen2.modeling_qwen2.Qwen2DecoderLayer.forward = qwen2_decoderlayer_forward_fastkv
+        
+        QWEN2_ATTENTION_CLASSES[attn_implementation] = Qwen2FastKVAttention
+    elif modified == 'snapkv':
+        assert flash_attention_2 is True
+        from my_baseline.SnapKV.monkeypatch import replace_llama, replace_mistral
+        replace_llama()
+        replace_mistral()
+    elif modified == 'h2o':
+        assert flash_attention_2 is False
+        from my_baseline.H2O.llama_h2o_attention import LlamaH2OtAttention
+        from my_baseline.H2O.mistral_h2o_attention import MistralH2OAttention
+        LLAMA_ATTENTION_CLASSES[attn_implementation] = LlamaH2OtAttention
+        MISTRAL_ATTENTION_CLASSES[attn_implementation] = MistralH2OAttention
+    else:
+        assert modified is None
+
+    config = AutoConfig.from_pretrained(model_id)
+    if(config.model_type == "qwen2" and config.max_position_embeddings > 140000):
+        config.max_position_embeddings = 131072
+        model = AutoModelForCausalLM.from_pretrained(model_id,
+                                                     config = config,
+                                                    attn_implementation=attn_implementation,
+                                                    torch_dtype=torch_dtype,
+                                                    device_map=device_map
+                                                    ).eval()
+    else:
+        model = AutoModelForCausalLM.from_pretrained(model_id,
+                                            attn_implementation=attn_implementation,
+                                            torch_dtype=torch_dtype,
+                                            device_map=device_map
+                                            ).eval()
+    tokenizer = load_tokenizer(model_id)
+    return model, tokenizer

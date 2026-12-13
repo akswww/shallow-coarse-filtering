@@ -1,0 +1,13 @@
+datasets
+tqdm
+rouge
+jieba
+fuzzywuzzy
+torch==2.13.0
+transformers==4.43.3
+accelerate
+einops
+flash-attn==2.8.3
+tiktoken
+rouge_score
+seaborn
